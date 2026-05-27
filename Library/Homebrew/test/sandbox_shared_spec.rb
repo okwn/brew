@@ -143,6 +143,60 @@ RSpec.describe Sandbox do
     end
   end
 
+  describe "#deny_read_path" do
+    it "denies reads for a subpath" do
+      dir = mktmpdir/"foo"
+      dir.mkpath
+
+      sandbox.deny_read_path dir
+
+      rule = sandbox.send(:profile).rules.fetch(-1)
+      expect(rule).to have_attributes(allow: false, operation: "file-read*")
+      expect(rule.filter).to have_attributes(path: dir.realpath.to_s, type: :subpath)
+    end
+  end
+
+  describe "#deny_read_home" do
+    let(:home) { mktmpdir/"home" }
+    let(:prefix) { mktmpdir/"prefix" }
+    let(:repository) { mktmpdir/"repository" }
+    let(:temp) { mktmpdir/"tmp" }
+    let(:cache) { mktmpdir/"cache" }
+
+    before do
+      [home, prefix, repository, temp, cache].each(&:mkpath)
+      allow(Dir).to receive(:home).with(ENV.fetch("USER")).and_return(home.to_s)
+      stub_const("HOMEBREW_PREFIX", prefix)
+      stub_const("HOMEBREW_REPOSITORY", repository)
+      stub_const("HOMEBREW_TEMP", temp)
+      stub_const("HOMEBREW_CACHE", cache)
+    end
+
+    it "denies reads from the real home" do
+      sandbox.deny_read_home
+
+      rule = sandbox.send(:profile).rules.fetch(-1)
+      expect(rule).to have_attributes(allow: false, operation: "file-read*")
+      expect(rule.filter).to have_attributes(path: home.realpath.to_s, type: :subpath)
+    end
+
+    [
+      [:HOMEBREW_PREFIX, "prefix"],
+      [:HOMEBREW_REPOSITORY, "repository"],
+      [:HOMEBREW_CACHE, "cache"],
+      [:HOMEBREW_TEMP, "tmp"],
+    ].each do |constant, directory|
+      it "skips the deny when #{constant} is inside the real home" do
+        stub_const(constant.to_s, home/directory)
+        Object.const_get(constant).mkpath
+
+        sandbox.deny_read_home
+
+        expect(sandbox.send(:profile).rules).to be_empty
+      end
+    end
+  end
+
   describe "#allow_write_path_if_exists" do
     it "allows writes for existing paths" do
       dir = mktmpdir/"foo"
