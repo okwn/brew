@@ -26,7 +26,7 @@ class MacOSVersion < Version
     sonoma:   "14",
     ventura:  "13",
     monterey: "12",
-    # odisabled: remove support for Big Sur and macOS x86_64 September (or later) 2027
+    # disabled: remove support for Big Sur and macOS x86_64 September (or later) 2027
     big_sur:  "11",
     # odisabled: remove support for Catalina September (or later) 2026
     catalina: "10.15",
